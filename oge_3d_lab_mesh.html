@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>3D-лаборатория ОГЭ</title>
+<style>
+:root{
+  --bg:#f2f4f8; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0;
+  --blue:#2aabee; --blue-soft:#e8f6fd; --blue-dark:#1a8bc7;
+  --nav-bg:rgba(255,255,255,.92); --shadow:0 4px 20px rgba(15,23,42,.06);
+  --scene:#e8ecf2; --radius:14px;
+  --nav-size:64px; --side-w:92px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-r:env(safe-area-inset-right,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+
+/* App shell: mobile column, desktop row */
+.app{
+  position:fixed; inset:0;
+  display:grid;
+  grid-template-rows:1fr var(--nav-size);
+  grid-template-columns:1fr;
+  grid-template-areas: "main" "nav";
+}
+.main{
+  grid-area:main; min-height:0; min-width:0;
+  position:relative; overflow:hidden;
+  padding-bottom:0;
+}
+.nav{
+  grid-area:nav;
+  display:flex; flex-direction:row; align-items:stretch; justify-content:space-around;
+  background:var(--nav-bg); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+  border-top:1px solid var(--line);
+  padding-bottom:var(--safe-b);
+  height:calc(var(--nav-size) + var(--safe-b));
+  z-index:100;
+}
+.nav-btn{
+  flex:1 1 0; min-width:0;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:3px; padding:6px 4px;
+  color:var(--muted); font-size:10px; font-weight:600; line-height:1.1;
+}
+.nav-btn svg{
+  width:24px; height:24px; flex-shrink:0;
+  stroke:currentColor; fill:none; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;
+}
+.nav-btn span{max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.nav-btn.on{color:var(--blue)}
+
+/* Large screens: nav RIGHT */
+@media (min-width:900px){
+  .app{
+    grid-template-rows:1fr;
+    grid-template-columns:1fr var(--side-w);
+    grid-template-areas: "main nav";
+  }
+  .nav{
+    flex-direction:column; justify-content:center; gap:6px;
+    height:auto; width:calc(var(--side-w) + var(--safe-r));
+    padding:16px 8px; padding-right:calc(8px + var(--safe-r));
+    border-top:0; border-left:1px solid var(--line);
+  }
+  .nav-btn{
+    flex:0 0 auto; width:100%;
+    padding:12px 6px; border-radius:12px;
+  }
+  .nav-btn.on{background:var(--blue-soft)}
+}
+
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden;background:var(--bg)}
+.screen.on{display:flex}
+.scroll{flex:1;min-height:0;overflow:auto; -webkit-overflow-scrolling:touch}
+.pad{padding:16px; max-width:720px; margin:0 auto; width:100%}
+.topbar{
+  flex-shrink:0; height:52px; display:flex; align-items:center; gap:10px; padding:0 12px;
+  background:#fff; border-bottom:1px solid var(--line);
+}
+.icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;background:#fff}
+.icon-btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.titles{flex:1;min-width:0}
+.titles small{display:block;font-size:11px;color:var(--muted);font-weight:600}
+.titles strong{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.h1{font-size:22px;font-weight:700;letter-spacing:-.02em;margin-bottom:6px}
+.lead{color:var(--muted);font-size:14px;line-height:1.45;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);margin-bottom:10px}
+.grid{display:grid;gap:10px}
+.grid-3{grid-template-columns:1fr}
+.grid-2{grid-template-columns:1fr}
+@media(min-width:560px){.grid-2{grid-template-columns:1fr 1fr}.grid-3{grid-template-columns:1fr 1fr 1fr}}
+
+.tile{text-align:left;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+.tile:active{opacity:.85}
+.tag{display:inline-flex;font-size:11px;font-weight:700;color:var(--blue-dark);background:var(--blue-soft);padding:3px 8px;border-radius:999px;align-self:flex-start}
+.tile h2{font-size:16px;font-weight:700}
+.tile p{color:var(--muted);font-size:13px;line-height:1.4}
+.go{color:var(--blue);font-weight:700;font-size:13px}
+
+.list-item{display:flex;gap:12px;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:var(--shadow);margin-bottom:8px}
+.num{width:34px;height:34px;border-radius:10px;background:var(--blue-soft);color:var(--blue-dark);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;font-size:13px}
+.list-item h3{font-size:14px;font-weight:700}
+.list-item p{margin-top:2px;font-size:12px;color:var(--muted);line-height:1.35}
+.chip{display:inline-block;margin-top:4px;font-size:11px;font-weight:700;color:var(--blue-dark);background:var(--blue-soft);padding:2px 7px;border-radius:999px}
+
+.row{margin-bottom:12px}
+.row label{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:6px}
+.row label b{color:var(--text)}
+input[type=range]{width:100%;height:4px;-webkit-appearance:none;background:#dbe3f0;border-radius:99px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--blue)}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;padding:10px 6px;border-radius:10px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:12px}
+.seg button.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;padding:11px 12px;border-radius:11px;border:1px solid var(--line);background:#fff;font-weight:700;font-size:13px}
+.btn.main{background:var(--blue);color:#fff;border-color:var(--blue)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btns .btn{flex:1;min-width:110px}
+.muted{color:var(--muted);font-size:13px;line-height:1.45}
+.empty{text-align:center;padding:36px 16px;color:var(--muted)}
+.empty strong{display:block;color:var(--text);margin-bottom:4px}
+
+#screen-view .stage{flex:1;min-height:0;position:relative;background:var(--scene)}
+#cv{position:absolute;inset:0}#cv canvas{display:block;width:100%!important;height:100%!important}
+.hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;padding:10px;z-index:5}
+.panel{pointer-events:auto;max-width:min(400px,100%);background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:12px;padding:10px;box-shadow:var(--shadow)}
+.panel.top{align-self:flex-start;max-height:38%;overflow:auto}
+.panel.bot{align-self:center;width:min(440px,100%)}
+.panel h4{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:6px;font-weight:700}
+.task{font-size:12px;line-height:1.4;padding:8px;background:var(--blue-soft);border-radius:8px;color:var(--blue-dark);margin-bottom:6px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.stat span{display:block;font-size:10px;color:var(--muted)}.stat b{font-size:13px;font-weight:700}
+.view-controls{position:absolute;right:10px;bottom:12px;z-index:8;display:flex;flex-direction:column;gap:6px;pointer-events:auto}
+.view-controls button{width:42px;height:42px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.96);box-shadow:var(--shadow);font-weight:700}
+.view-controls button.on{background:var(--blue);color:#fff}
+.mode-hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:8;background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:11px;color:var(--muted);pointer-events:none}
+.opt{display:block;width:100%;text-align:left;padding:11px 12px;margin:5px 0;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px}
+.opt.sel{border-color:var(--blue);background:var(--blue-soft)}
+.score-big{font-size:40px;font-weight:800;color:var(--blue);text-align:center;margin:6px 0}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="main">
+
+    <!-- КЛАССЫ: только выбор класса -->
+    <section id="screen-class" class="screen on">
+      <div class="scroll"><div class="pad">
+        <h1 class="h1">Класс</h1>
+        <p class="lead">Выберите класс для материалов ОГЭ.</p>
+        <div class="grid grid-3">
+          <button class="tile" type="button" data-grade="7"><span class="tag">Класс</span><h2>7</h2><p>Строение вещества, диффузия</p><span class="go">Открыть</span></button>
+          <button class="tile" type="button" data-grade="8"><span class="tag">Класс</span><h2>8</h2><p>МКТ, давление, признаки реакций</p><span class="go">Открыть</span></button>
+          <button class="tile" type="button" data-grade="9"><span class="tag">Класс</span><h2>9</h2><p>Колебания, МКТ, реакции ИО</p><span class="go">Открыть</span></button>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- ПРЕДМЕТЫ: только настройки + предмет -->
+    <section id="screen-subject" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" type="button" id="back-class" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="titles"><small>Предметы</small><strong id="subj-title">—</strong></div>
+      </div>
+      <div class="scroll"><div class="pad">
+        <div class="card">
+          <div class="row">
+            <label><span>Режим</span><b id="mode-label">С тестом</b></label>
+            <div class="seg">
+              <button type="button" class="on" id="mode-test">С тестом</button>
+              <button type="button" id="mode-free">Только модель</button>
+            </div>
+          </div>
+          <div class="row" id="qcount-row">
+            <label><span>Вопросов</span><b id="qcount-val">3</b></label>
+            <input type="range" id="qcount" min="1" max="5" value="3" step="1">
+          </div>
+          <div class="row" id="diff-row">
+            <label><span>Сложность</span><b id="diff-val">Средняя</b></label>
+            <div class="seg">
+              <button type="button" data-diff="easy" id="diff-easy">Легко</button>
+              <button type="button" data-diff="mid" id="diff-mid" class="on">Средне</button>
+              <button type="button" data-diff="hard" id="diff-hard">Сложно</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-2">
+          <button class="tile" type="button" id="go-phys"><span class="tag">Предмет</span><h2>Физика</h2><p>МКТ, диффузия, колебания</p><span class="go">Выбрать</span></button>
+          <button class="tile" type="button" id="go-chem"><span class="tag">Предмет</span><h2>Химия</h2><p>Растворы, признаки реакций</p><span class="go">Выбрать</span></button>
+        </div>
+      </div></div>
+    </section>
+
+    <!-- МОДЕЛЬ: только каталог моделей -->
+    <section id="screen-models" class="screen">
+      <div class="topbar"><div class="titles"><small>Модель</small><strong>3D-каталог</strong></div></div>
+      <div class="scroll"><div class="pad" id="models-list">
+        <div class="empty"><strong>Выберите класс и предмет</strong>Раздел «Классы», затем «Предметы»</div>
+      </div></div>
+    </section>
+
+    <!-- ЛАБОРАТОРНЫЕ: только карточка работы -->
+    <section id="screen-labs" class="screen">
+      <div class="topbar">
+        <div class="titles"><small id="labs-sub">Лабораторные</small><strong id="labs-title">Работа</strong></div>
+        <button class="btn" type="button" id="btn-regen" style="padding:8px 10px;font-size:12px">Новая</button>
+      </div>
+      <div class="scroll"><div class="pad" id="labs-box">
+        <div class="empty"><strong>Нет работы</strong>Сначала класс и предмет</div>
+      </div></div>
+    </section>
+
+    <!-- 3D -->
+    <section id="screen-view" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" type="button" id="back-view" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="titles"><small id="view-sub">Модель</small><strong id="view-title">—</strong></div>
+        <button class="btn" type="button" id="btn-theory" style="padding:8px 10px;font-size:12px">Теория</button>
+      </div>
+      <div class="stage">
+        <div id="cv"></div>
+        <div class="mode-hint" id="mode-hint">Вращение</div>
+        <div class="view-controls">
+          <button type="button" id="vc-rot" class="on">↻</button>
+          <button type="button" id="vc-pan">✥</button>
+          <button type="button" id="vc-zin">+</button>
+          <button type="button" id="vc-zout">−</button>
+          <button type="button" id="vc-reset">⌂</button>
+        </div>
+        <div class="hud">
+          <div class="panel top"><h4>Наблюдение</h4><div class="task" id="task"></div><h4>Показатели</h4><div class="stats" id="st"></div></div>
+          <div class="panel bot" id="pn"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- QUIZ -->
+    <section id="screen-quiz" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" type="button" id="back-quiz" aria-label="Назад"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <div class="titles"><small>Тест</small><strong>Вопросы</strong></div>
+      </div>
+      <div class="scroll"><div class="pad" id="quiz-box"></div></div>
+    </section>
+
+    <!-- RESULT -->
+    <section id="screen-result" class="screen">
+      <div class="scroll"><div class="pad" style="max-width:480px">
+        <div class="card" style="text-align:center">
+          <span class="tag">Оценка</span>
+          <div class="score-big" id="score-num">—</div>
+          <p id="score-text" class="muted"></p>
+          <p id="score-detail" class="muted" style="margin-top:6px"></p>
+          <div class="btns">
+            <button class="btn main" type="button" id="btn-again">Новая работа</button>
+            <button class="btn" type="button" id="btn-to-class">К классам</button>
+          </div>
+        </div>
+      </div></div>
+    </section>
+  </div>
+
+  <nav class="nav" role="tablist" aria-label="Разделы">
+    <button class="nav-btn on" type="button" data-nav="class" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M4 19V5"/><path d="M4 7h9l-1.2 2.5L13 12H4"/><path d="M14 6h6v13H8"/></svg>
+      <span>Классы</span>
+    </button>
+    <button class="nav-btn" type="button" data-nav="subject" role="tab">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><rect x="3" y="11" width="11" height="9" rx="1"/><rect x="16" y="11" width="5" height="9" rx="1"/></svg>
+      <span>Предметы</span>
+    </button>
+    <button class="nav-btn" type="button" data-nav="models" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7l9-5z"/><path d="M12 12l9-5"/><path d="M12 12v10"/><path d="M12 12L3 7"/></svg>
+      <span>Модель</span>
+    </button>
+    <button class="nav-btn" type="button" data-nav="labs" role="tab">
+      <svg viewBox="0 0 24 24"><path d="M9 2h6"/><path d="M10 2v7L5 19a2 2 0 001.7 3h10.6A2 2 0 0019 19l-5-10V2"/><path d="M8 14h8"/></svg>
+      <span>Лабораторные</span>
+    </button>
+  </nav>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+const BANK={
+  physics:{
+    7:[
+      {model:'states',title:'Модели строения вещества',oge:'ОГЭ · строение вещества',goal:'Сравнить движение частиц.',observe:'Сравните зоны твёрдого, жидкости и газа.',theory:'Твёрдое — колебания у узлов; жидкость — скользят; газ — хаотично.',
+        pool:{easy:[{q:'В твёрдом теле частицы…',a:['Колеблются около узлов','Свободно летают','Исчезают'],c:0}],mid:[{q:'Газ легко сжимается, потому что…',a:['Большие расстояния между частицами','Частицы неподвижны','Нет массы'],c:0}],hard:[{q:'Движение частиц доказывает…',a:['Диффузия','Только цвет','Форма сосуда'],c:0}]}},
+      {model:'diffusion',title:'Диффузия',oge:'ОГЭ · диффузия',goal:'Роль температуры.',observe:'Смотрите перемешивание, меняйте T.',theory:'Диффузия ускоряется при нагревании.',
+        pool:{easy:[{q:'Диффузия — это…',a:['Перемешивание из‑за движения частиц','Только кипение','Горение'],c:0}],mid:[{q:'При нагревании диффузия…',a:['Ускоряется','Замедляется','Не меняется'],c:0}],hard:[{q:'Быстрее диффузия в…',a:['Газах','Твёрдых телах','При 0 К'],c:0}]}},
+      {model:'brownian',title:'Броуновское движение',oge:'ОГЭ · броуновское движение',goal:'Хаос траектории.',observe:'Красная крупная частица.',theory:'Удары молекул среды.',
+        pool:{easy:[{q:'Хаос из‑за…',a:['Ударов молекул','Магнита','Цвета'],c:0}],mid:[{q:'Это доказывает…',a:['Молекулы существуют и движутся','Тела непрерывны','T=0'],c:0}],hard:[{q:'С ростом T интенсивность…',a:['Растёт','Падает','Не зависит'],c:0}]}}
+    ],
+    8:[
+      {model:'gas',title:'Давление газа и удары',oge:'ОГЭ · МКТ',goal:'Связь ударов/с и T.',observe:'Меняйте T, смотрите удары/с.',theory:'Давление — удары молекул. T↑ → удары чаще.',
+        pool:{easy:[{q:'Давление газа — это…',a:['Удары молекул о стенку','Вес крышки','Цвет'],c:0}],mid:[{q:'T↑ (V=const), удары…',a:['Чаще','Реже','Без изменений'],c:0}],hard:[{q:'V=const, T↑ → p…',a:['Растёт','Падает','Не меняется'],c:0}]}},
+      {model:'diffusion',title:'Диффузия и температура',oge:'ОГЭ · диффузия',goal:'Скорость при разной T.',observe:'Низкая и высокая T.',theory:'Скорость диффузии растёт с T.',
+        pool:{easy:[{q:'Нагрев диффузию…',a:['Ускоряет','Замедляет','Останавливает'],c:0}],mid:[{q:'Причина…',a:['Рост скорости частиц','Рост массы','Остановка'],c:0}],hard:[{q:'Диффузия…',a:['Самопроизвольна','Только с ложкой','Невозможна в газах'],c:0}]}},
+      {model:'brownian',title:'Броуновское движение',oge:'ОГЭ · тепловое движение',goal:'Траектория.',observe:'Красная частица.',theory:'Неравномерные удары.',
+        pool:{easy:[{q:'Причина…',a:['Удары молекул','Тяжесть','Свет'],c:0}],mid:[{q:'С ростом T…',a:['Интенсивнее','Слабее','Исчезает'],c:0}],hard:[{q:'Относится к…',a:['МКТ','Архимеду','Оптике'],c:0}]}},
+      {model:'states',title:'Агрегатные состояния',oge:'ОГЭ · строение вещества',goal:'Три зоны модели.',observe:'Сравните зоны.',theory:'Разный порядок частиц.',
+        pool:{easy:[{q:'В жидкости частицы…',a:['Могут перескакивать','Неподвижны','Всегда в узлах'],c:0}],mid:[{q:'Меньше порядка в…',a:['Газе','Кристалле','Узле'],c:0}],hard:[{q:'В газе частицы…',a:['Далеко и хаотично','В узлах','Не бьют стенки'],c:0}]}}
+    ],
+    9:[
+      {model:'gas',title:'МКТ: T, удары, давление',oge:'ОГЭ · МКТ',goal:'Удары/с от T.',observe:'Снимите зависимость.',theory:'p связано с кинетической энергией.',
+        pool:{easy:[{q:'Удары объясняют…',a:['Давление','Цвет','Архимеда'],c:0}],mid:[{q:'Кинетическая энергия ~ …',a:['T','Только V','Цвет'],c:0}],hard:[{q:'V=const, T↑ → p…',a:['Растёт','Падает','Не меняется'],c:0}]}},
+      {model:'oscillation',title:'Пружинный маятник',oge:'ОГЭ · колебания',goal:'Период и амплитуда.',observe:'f и T=1/f.',theory:'T=2π√(m/k). Малые колебания: T не от амплитуды.',
+        pool:{easy:[{q:'f и T…',a:['f=1/T','f=T','f=T²'],c:0}],mid:[{q:'Период зависит от…',a:['m и k','Только амплитуды','Цвета'],c:0}],hard:[{q:'Амплитуду ×2, период…',a:['Почти тот же','×2','0'],c:0}]}},
+      {model:'diffusion',title:'Диффузия',oge:'ОГЭ · диффузия',goal:'Роль T.',observe:'Разная T.',theory:'Ускоряется при нагреве.',
+        pool:{easy:[{q:'Причина…',a:['Тепловое движение','Магнит','Ток'],c:0}],mid:[{q:'В твёрдых…',a:['Медленно','Невозможна','Быстрее газов'],c:0}],hard:[{q:'Нагрев…',a:['Ускоряет','Всегда останавливает','Не влияет'],c:0}]}},
+      {model:'brownian',title:'Броуновское движение',oge:'ОГЭ · МКТ',goal:'Связь с молекулами.',observe:'Крупная частица.',theory:'Доказательство молекул.',
+        pool:{easy:[{q:'Наблюдают у…',a:['Взвешенных частиц','Планет','Вакуума'],c:0}],mid:[{q:'Хаос из‑за…',a:['Ударов молекул','Ровного ветра','Лампы'],c:0}],hard:[{q:'Это…',a:['Основа МКТ','Оптика','Электролиз'],c:0}]}}
+    ]
+  },
+  chemistry:{
+    7:[
+      {model:'mix',title:'Растворение',oge:'ОГЭ · растворы',goal:'Однородность.',observe:'Частицы в колбе.',theory:'Раствор — однородная смесь.',
+        pool:{easy:[{q:'Раствор — …',a:['Однородная смесь','Чистое вещество','Куча камней'],c:0}],mid:[{q:'При растворении…',a:['Частицы распределяются','Исчезают','Всегда газ'],c:0}],hard:[{q:'Отличие от смеси…',a:['Однородность','Цвет банки','Нет частиц'],c:0}]}},
+      {model:'color',title:'Признак: цвет',oge:'ОГЭ · признаки реакций',goal:'Цвет как признак.',observe:'Смена окраски.',theory:'Изменение цвета — признак реакции.',
+        pool:{easy:[{q:'Цвет может быть признаком?',a:['Да','Нет','Только зимой'],c:0}],mid:[{q:'Используют в…',a:['Качественных реакциях','Черчении','Астрономии'],c:0}],hard:[{q:'Цвет изменился — это…',a:['Возможный признак реакции','Доказательство, что реакции нет','Закон Ома'],c:0}]}}
+    ],
+    8:[
+      {model:'precip',title:'Признак: осадок',oge:'ОГЭ · ИО',goal:'Осадок и ИО.',observe:'Осадок на дне.',theory:'ИО при осадке/газе/воде. Ag⁺+Cl⁻→AgCl↓',
+        pool:{easy:[{q:'↓ значит…',a:['Осадок','Газ','Нагрев'],c:0}],mid:[{q:'ИО идёт, если…',a:['Осадок, газ или вода','Любые растворы','Только свет'],c:0}],hard:[{q:'AgCl↓ — …',a:['Осадок','Горение','Сублимация'],c:0}]}},
+      {model:'bubbles',title:'Признак: газ',oge:'ОГЭ · признаки реакций',goal:'Газ ↑.',observe:'Пузырьки.',theory:'↑ — газ. CO₃²⁻+2H⁺→CO₂↑+H₂O',
+        pool:{easy:[{q:'↑ значит…',a:['Газ','Осадок','Ток'],c:0}],mid:[{q:'Карбонат+кислота → …',a:['CO₂','Золото','Озон'],c:0}],hard:[{q:'Признак…',a:['Выделение газа','Длина класса','Сила тока'],c:0}]}},
+      {model:'color',title:'Изменение окраски',oge:'ОГЭ · признаки реакций',goal:'Цвет.',observe:'Смена цвета.',theory:'Качественный признак.',
+        pool:{easy:[{q:'Цвет — признак?',a:['Да','Нет'],c:0}],mid:[{q:'Это…',a:['Признак реакции','Механика','Оптика линз'],c:0}],hard:[{q:'В анализе цвет…',a:['Важен','Бесполезен','Заменяет таблицу Менделеева'],c:0}]}},
+      {model:'mix',title:'Растворы',oge:'ОГЭ · растворы',goal:'Однородность.',observe:'Колба.',theory:'Раствор однороден.',
+        pool:{easy:[{q:'Раствор однороден?',a:['Да','Нет'],c:0}],mid:[{q:'Частицы…',a:['Распределены равномерно','Комком','Как песок всегда'],c:0}],hard:[{q:'Раствор — …',a:['Однородная смесь','Гетерогенная всегда','Чистое вещество всегда'],c:0}]}}
+    ],
+    9:[
+      {model:'precip',title:'ИО: осадок',oge:'ОГЭ · ИО',goal:'Ионное уравнение.',observe:'Осадок.',theory:'Ag⁺+Cl⁻→AgCl↓',
+        pool:{easy:[{q:'↓ …',a:['Осадок','Газ','Катализатор'],c:0}],mid:[{q:'Условие ИО…',a:['Осадок, газ или слабый электролит','Любые ионы','Только перемешивание'],c:0}],hard:[{q:'В сокращённом уравнении…',a:['Изменившиеся частицы','Все молекулы','Только коэффициенты'],c:0}]}},
+      {model:'bubbles',title:'ИО: газ',oge:'ОГЭ · ИО',goal:'Реакция с газом.',observe:'Пузырьки.',theory:'CO₃²⁻+2H⁺→CO₂↑+H₂O',
+        pool:{easy:[{q:'↑ …',a:['Газ','Осадок','Свет'],c:0}],mid:[{q:'CO₂↑ показывает…',a:['Выделение газа','Осадок','Горение железа'],c:0}],hard:[{q:'Признак…',a:['Выделение газа','Длина кабинета','Трение'],c:0}]}},
+      {model:'color',title:'Качественная реакция',oge:'ОГЭ · признаки реакций',goal:'Цвет в анализе.',observe:'Окраска.',theory:'Цвет важен.',
+        pool:{easy:[{q:'Цвет — признак?',a:['Да','Нет'],c:0}],mid:[{q:'Смотрят на…',a:['Цвет, осадок, газ','Массу планеты','Ток'],c:0}],hard:[{q:'Смена окраски…',a:['Может быть реакцией','Никогда не химия','Отменяет растворимость'],c:0}]}},
+      {model:'mix',title:'Растворы',oge:'ОГЭ · растворы',goal:'Однородность.',observe:'Частицы.',theory:'Раствор однороден.',
+        pool:{easy:[{q:'Раствор — …',a:['Однородная смесь','Крупная смесь'],c:0}],mid:[{q:'Однородность…',a:['Молекулярный уровень','Видны куски'],c:0}],hard:[{q:'Верно…',a:['Раствор однороден','Всегда гетерогенен','Нет растворителя'],c:0}]}}
+    ]
+  }
+};
+const MODEL_META={gas:'Идеальный газ',brownian:'Броуновское движение',diffusion:'Диффузия',states:'Агрегатные состояния',oscillation:'Пружинный маятник',mix:'Растворение',color:'Изменение цвета',precip:'Осадок',bubbles:'Выделение газа'};
+
+let grade=null,subject=null,work=null,questions=[],answers={};
+let freeMode=false,qCount=3,difficulty='mid',viewReturn='labs';
+const $=id=>document.getElementById(id);
+function onTap(el,fn){ if(!el)return; let last=0; const run=e=>{const n=Date.now(); if(n-last<350)return; last=n; e.preventDefault(); e.stopPropagation(); fn(e);}; el.addEventListener('pointerup',e=>{if(e.button!==undefined&&e.button!==0)return; run(e);}); el.addEventListener('click',run); }
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  $(id).classList.add('on');
+  const map={'screen-class':'class','screen-subject':'subject','screen-models':'models','screen-labs':'labs','screen-view':'models','screen-quiz':'labs','screen-result':'labs'};
+  const nav=map[id]||'class';
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('on', b.dataset.nav===nav));
+  const cv=$('cv'); if(cv) cv.style.pointerEvents=id==='screen-view'?'auto':'none';
+  if(id==='screen-view') requestAnimationFrame(()=>{resize(); if(renderer) renderer.render(scene,camera);});
+}
+
+function setFreeMode(v){ freeMode=!!v; $('mode-test').classList.toggle('on',!freeMode); $('mode-free').classList.toggle('on',freeMode); $('mode-label').textContent=freeMode?'Только модель':'С тестом'; $('qcount-row').style.display=freeMode?'none':'block'; $('diff-row').style.display=freeMode?'none':'block'; }
+function setDiff(d){ difficulty=d; ['easy','mid','hard'].forEach(x=>{const b=$('diff-'+x); if(b)b.classList.toggle('on',x===d);}); $('diff-val').textContent=d==='easy'?'Лёгкая':d==='hard'?'Сложная':'Средняя'; }
+function shuffle(a){const b=a.slice(); for(let i=b.length-1;i>0;i--){const j=(Math.random()*(i+1))|0; [b[i],b[j]]=[b[j],b[i]];} return b;}
+function pickWork(){
+  const list=(BANK[subject]&&BANK[subject][grade])||[]; if(!list.length) return null;
+  const base=list[(Math.random()*list.length)|0];
+  let pool=(base.pool[difficulty]||base.pool.mid||base.pool.easy||[]).slice();
+  if(difficulty==='mid'&&base.pool.easy) pool=pool.concat(base.pool.easy.slice(0,1));
+  if(difficulty==='hard'&&base.pool.mid) pool=pool.concat(base.pool.mid.slice(0,1));
+  pool=shuffle(pool);
+  const n=Math.min(pool.length, Math.max(1,Math.min(5,qCount|0)));
+  questions=pool.slice(0,n).map(q=>{ const order=shuffle(q.a.map((t,i)=>({t,i}))); return {q:q.q,a:order.map(o=>o.t),c:order.findIndex(o=>o.i===q.c)}; });
+  answers={}; return Object.assign({},base,{questions});
+}
+
+function refreshModels(){
+  const box=$('models-list');
+  if(!grade||!subject){ box.innerHTML='<div class="empty"><strong>Нет предмета</strong>Сначала «Классы» и «Предметы»</div>'; return; }
+  const list=(BANK[subject]&&BANK[subject][grade])||[]; const uniq={}; list.forEach(x=>uniq[x.model]=x);
+  const models=Object.keys(uniq);
+  box.innerHTML=models.map((id,i)=>{ const m=uniq[id]; return `<button class="list-item" type="button" data-model="${id}"><div class="num">${i+1}</div><div><h3>${MODEL_META[id]||m.title}</h3><p>${m.observe}</p><span class="chip">${m.oge}</span></div></button>`; }).join('')||'<div class="empty"><strong>Пусто</strong></div>';
+  box.querySelectorAll('[data-model]').forEach(b=>onTap(b,()=>{ const id=b.dataset.model; openView(id, MODEL_META[id]||uniq[id].title, uniq[id].observe, 'models'); }));
+}
+function refreshLabs(){
+  const box=$('labs-box');
+  if(!grade||!subject){ box.innerHTML='<div class="empty"><strong>Нет работы</strong>Сначала класс и предмет</div>'; return; }
+  if(!work) work=pickWork();
+  if(!work){ box.innerHTML='<div class="empty"><strong>Нет заданий</strong></div>'; return; }
+  $('labs-sub').textContent='Лабораторные';
+  $('labs-title').textContent=(subject==='physics'?'Физика':'Химия')+' · '+grade;
+  box.innerHTML=`<div class="card"><span class="tag">${work.oge}</span><h2 style="margin:8px 0;font-size:16px">${work.title}</h2><p class="muted"><b>Цель:</b> ${work.goal}</p><p class="muted" style="margin-top:6px">${freeMode?'Только модель — без теста.':'Вопросов: <b>'+questions.length+'</b> · '+(difficulty==='easy'?'легко':difficulty==='hard'?'сложно':'средне')}</p><div class="btns"><button class="btn main" type="button" id="open-model-from-lab">Открыть модель</button>${freeMode?'':'<button class="btn" type="button" id="open-quiz-direct">К вопросам</button>'}</div></div>`;
+  onTap($('open-model-from-lab'),()=>openView(work.model, work.title, work.observe, 'labs'));
+  const q=$('open-quiz-direct'); if(q) onTap(q, openQuiz);
+}
+function openView(modelId,title,observe,ret){
+  viewReturn=ret||'labs'; $('view-sub').textContent=(subject==='physics'?'Физика':'Химия')+' · '+grade; $('view-title').textContent=title||MODEL_META[modelId]||modelId; $('task').textContent=observe||'Изучите модель.';
+  showScreen('screen-view'); requestAnimationFrame(()=>requestAnimationFrame(()=>{ startLab(modelId); buildControls(); }));
+}
+function openQuiz(){
+  if(freeMode) return; if(!work) work=pickWork(); pause=true; showScreen('screen-quiz');
+  const box=$('quiz-box'); let html=`<div class="card"><p class="muted">${work.title} · ${questions.length} вопр.</p></div>`;
+  questions.forEach((qq,qi)=>{ html+=`<div class="card"><h3 style="font-size:14px;margin-bottom:6px">${qi+1}. ${qq.q}</h3>`; qq.a.forEach((opt,oi)=>{ html+=`<button type="button" class="opt" data-qi="${qi}" data-oi="${oi}">${opt}</button>`; }); html+=`</div>`; });
+  html+=`<div class="btns"><button class="btn main" type="button" id="btn-submit">Сдать</button></div>`;
+  box.innerHTML=html;
+  box.querySelectorAll('.opt').forEach(b=>onTap(b,()=>{ const qi=+b.dataset.qi,oi=+b.dataset.oi; answers[qi]=oi; box.querySelectorAll(`.opt[data-qi="${qi}"]`).forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); }));
+  onTap($('btn-submit'), submitQuiz);
+}
+function submitQuiz(){
+  if(Object.keys(answers).length<questions.length && !confirm('Не все ответы. Сдать?')) return;
+  let ok=0; questions.forEach((qq,qi)=>{ if(answers[qi]===qq.c) ok++; });
+  const total=questions.length||1, pct=Math.round(100*ok/total);
+  let mark=2; if(pct>=85) mark=5; else if(pct>=70) mark=4; else if(pct>=50) mark=3;
+  $('score-num').textContent=mark; $('score-text').textContent=`Правильно: ${ok} из ${total} (${pct}%)`;
+  $('score-detail').textContent=mark>=4?'Хороший результат.':mark===3?'Повторите тему.':'Откройте модель и теорию.';
+  showScreen('screen-result');
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn=>onTap(btn,()=>{
+  const n=btn.dataset.nav;
+  if(n==='class') showScreen('screen-class');
+  else if(n==='subject'){ if(!grade){ showScreen('screen-class'); return; } $('subj-title').textContent=grade+' класс'; showScreen('screen-subject'); }
+  else if(n==='models'){ refreshModels(); showScreen('screen-models'); }
+  else if(n==='labs'){ refreshLabs(); showScreen('screen-labs'); }
+}));
+document.querySelectorAll('[data-grade]').forEach(b=>onTap(b,()=>{ grade=+b.dataset.grade; subject=null; work=null; $('subj-title').textContent=grade+' класс'; showScreen('screen-subject'); }));
+onTap($('back-class'),()=>showScreen('screen-class'));
+onTap($('mode-test'),()=>setFreeMode(false)); onTap($('mode-free'),()=>setFreeMode(true));
+['easy','mid','hard'].forEach(d=>onTap($('diff-'+d),()=>setDiff(d)));
+$('qcount').addEventListener('input',e=>{ qCount=+e.target.value; $('qcount-val').textContent=String(qCount); });
+onTap($('go-phys'),()=>{ subject='physics'; work=pickWork(); refreshLabs(); showScreen('screen-labs'); });
+onTap($('go-chem'),()=>{ subject='chemistry'; work=pickWork(); refreshLabs(); showScreen('screen-labs'); });
+onTap($('btn-regen'),()=>{ if(!grade||!subject)return; work=pickWork(); refreshLabs(); });
+onTap($('back-view'),()=>{ pause=true; if(viewReturn==='models'){ refreshModels(); showScreen('screen-models'); } else { refreshLabs(); showScreen('screen-labs'); } });
+onTap($('back-quiz'),()=>showScreen('screen-view'));
+onTap($('btn-again'),()=>{ work=pickWork(); refreshLabs(); showScreen('screen-labs'); });
+onTap($('btn-to-class'),()=>showScreen('screen-class'));
+onTap($('btn-theory'),()=>{ const text=work?work.theory:''; $('pn').innerHTML=`<h4>Теория</h4><div class="task">${text||'Нет теории'}</div><div class="btns"><button class="btn main" type="button" id="tc">Назад</button></div>`; onTap($('tc'),buildControls); });
+setFreeMode(false); setDiff('mid');
+
+/* 3D */
+let scene,camera,renderer,boxH,wall,center,particles=[],pos=[],vel=[],radii=[],chem=null,cstate={};
+let pause=false,simT=0,wallHits=0,hitWindow=0,hitWindowT=0,hitRate=0;
+let camD=16,th=0.95,ph=0.9,drag=false,pan=false,lx=0,ly=0,spin=true,panX=0,panY=0,touchMode='rotate';
+const dt=1/60; let L=10; let P={N:60,T:300,noise:2.2,freq:0.35,amp:2.0,cs:1}; let labId=null;
+const PHYS=new Set(['gas','brownian','diffusion','states','oscillation']);
+function ensure(){ if(renderer){resize();return;} scene=new THREE.Scene(); scene.background=new THREE.Color(0xe8ecf2); camera=new THREE.PerspectiveCamera(50,1,0.1,100); renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setClearColor(0xe8ecf2,1); renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); $('cv').innerHTML=''; $('cv').appendChild(renderer.domElement); scene.add(new THREE.AmbientLight(0xffffff,0.75)); const d1=new THREE.DirectionalLight(0xffffff,0.5); d1.position.set(6,12,8); scene.add(d1); center=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,12),new THREE.MeshBasicMaterial({color:0x2aabee})); center.visible=false; scene.add(center); resize(); setupInput(); requestAnimationFrame(loop); }
+function resize(){ if(!renderer)return; const el=$('cv'); let w=el.clientWidth,h=el.clientHeight; if(w<2||h<2){w=innerWidth;h=Math.max(200,innerHeight-120);} camera.aspect=w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h,true); }
+function clearWorld(){ particles.forEach(p=>scene.remove(p)); particles=[]; pos=[]; vel=[]; radii=[]; if(chem){scene.remove(chem);chem=null;} cstate={}; if(boxH){scene.remove(boxH);boxH=null;} if(wall){scene.remove(wall);wall=null;} if(center)center.visible=false; }
+function makeBox(){ if(boxH)scene.remove(boxH); if(wall)scene.remove(wall); const g=new THREE.BoxGeometry(L,L,L); boxH=new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x64748b,transparent:true,opacity:0.6})); boxH.position.set(L/2,L/2,L/2); scene.add(boxH); wall=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.14,side:THREE.DoubleSide})); wall.position.set(L/2,L/2,L/2); scene.add(wall); }
+function thermalVel(temp,m){ const s=Math.sqrt(temp/m); const rnd=()=>{const u=Math.random()||1e-9,v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}; return new THREE.Vector3(rnd()*s,rnd()*s,rnd()*s); }
+function startLab(id){ ensure(); clearWorld(); labId=id; pause=false; simT=0; wallHits=0; hitWindow=0; hitWindowT=0; hitRate=0; spin=true; panX=0; panY=0; P={N:60,T:300,noise:2.2,freq:0.35,amp:2.0,cs:1}; if(PHYS.has(id)) startPhys(id); else startChem(id); buildControls(); stats(); resize(); setTimeout(resize,80); }
+function startPhys(id){ L=10; camD=15; th=0.95; ph=0.9; const n=id==='states'?72:(id==='brownian'?41:P.N); center.visible=(id==='oscillation'); center.position.set(L/2,L/2,L/2);
+  for(let i=0;i<n;i++){ let p,v,r=0.16,c=0x3b82f6,m=1;
+    if(id==='gas'){ p=new THREE.Vector3(0.5+Math.random()*(L-1),0.5+Math.random()*(L-1),0.5+Math.random()*(L-1)); v=thermalVel(P.T,1); r=0.15; }
+    else if(id==='brownian'){ if(i===0){ p=new THREE.Vector3(L/2,L/2,L/2); v=new THREE.Vector3(); r=0.35; c=0xef4444; m=20; } else { p=new THREE.Vector3(0.4+Math.random()*(L-0.8),0.4+Math.random()*(L-0.8),0.4+Math.random()*(L-0.8)); v=thermalVel(P.T,1); r=0.1; c=0x93c5fd; } }
+    else if(id==='diffusion'){ const left=i<n/2; p=new THREE.Vector3(left?0.5+Math.random()*(L/2-1):L/2+0.5+Math.random()*(L/2-1),0.5+Math.random()*(L-1),0.5+Math.random()*(L-1)); v=thermalVel(P.T,1); c=left?0x3b82f6:0xf59e0b; r=0.14; }
+    else if(id==='states'){ const zone=i%3; if(zone===0){ const gx=i%4,gy=((i/4)|0)%4,gz=((i/16)|0)%3; p=new THREE.Vector3(1.4+gx*0.55,1.4+gy*0.55,1.4+gz*0.55); v=thermalVel(40,1); c=0x6366f1; } else if(zone===1){ p=new THREE.Vector3(4.3+Math.random()*2,1.5+Math.random()*2.2,2.2+Math.random()*2.5); v=thermalVel(180,1); c=0x06b6d4; } else { p=new THREE.Vector3(7.2+Math.random()*2.2,0.5+Math.random()*(L-1),0.5+Math.random()*(L-1)); v=thermalVel(P.T,1); c=0x94a3b8; } }
+    else { const a=(i/Math.max(1,n))*Math.PI*2, rad=P.amp*(0.85+0.15*Math.random()); p=new THREE.Vector3(L/2+Math.cos(a)*rad,L/2,L/2+Math.sin(a)*rad); v=new THREE.Vector3(); c=0x2aabee; }
+    pos.push(p); vel.push(v); radii.push(r); const mesh=new THREE.Mesh(new THREE.SphereGeometry(r,12,12), new THREE.MeshStandardMaterial({color:c,roughness:0.4})); mesh.position.copy(p); mesh.userData.mass=m; scene.add(mesh); particles.push(mesh);
+  } makeBox();
+}
+function hitWall(p,v,r){ let hits=0; for(const a of ['x','y','z']){ if(p[a]<r){ p[a]=r; if(v[a]<0){ v[a]=-v[a]; hits++; } } else if(p[a]>L-r){ p[a]=L-r; if(v[a]>0){ v[a]=-v[a]; hits++; } } } if(hits){ wallHits+=hits; hitWindow+=hits; } }
+function stepPhys(){ if(pause)return; const id=labId,n=pos.length,omega=2*Math.PI*P.freq,kOverM=omega*omega;
+  for(let i=0;i<n;i++){ const p=pos[i],v=vel[i],r=radii[i],m=particles[i].userData.mass||1;
+    if(id==='gas'||id==='diffusion'||id==='states'){ p.addScaledVector(v,dt); hitWall(p,v,r); if(id==='states'&&i%3===0) v.multiplyScalar(0.96); }
+    else if(id==='brownian'){ if(i===0){ const gamma=2.5,kick=P.noise*Math.sqrt(P.T/m); v.x+=(-gamma*v.x+(Math.random()-0.5)*2*kick)*dt; v.y+=(-gamma*v.y+(Math.random()-0.5)*2*kick)*dt; v.z+=(-gamma*v.z+(Math.random()-0.5)*2*kick)*dt; } else if(Math.random()<0.02) v.lerp(thermalVel(P.T,1),0.3); p.addScaledVector(v,dt); hitWall(p,v,r);
+      if(i>0){ const bp=pos[0],br=radii[0],dx=p.x-bp.x,dy=p.y-bp.y,dz=p.z-bp.z,dist=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6,minD=r+br; if(dist<minD){ const nx=dx/dist,ny=dy/dist,nz=dz/dist,ov=minD-dist; p.x+=nx*ov;p.y+=ny*ov;p.z+=nz*ov; const bv=vel[0],rel=(v.x-bv.x)*nx+(v.y-bv.y)*ny+(v.z-bv.z)*nz; if(rel<0){ const j=-1.5*rel; bv.x-=j*nx/20;bv.y-=j*ny/20;bv.z-=j*nz/20; v.x+=j*nx;v.y+=j*ny;v.z+=j*nz; } } } }
+    else { const cx=L/2,cy=L/2,cz=L/2; v.x+=-kOverM*(p.x-cx)*dt; v.y+=-kOverM*(p.y-cy)*dt; v.z+=-kOverM*(p.z-cz)*dt; v.multiplyScalar(0.9995); p.addScaledVector(v,dt); hitWall(p,v,r); }
+    particles[i].position.copy(p); }
+  simT+=dt; hitWindowT+=dt; if(hitWindowT>=1){ hitRate=hitWindow/hitWindowT; hitWindow=0; hitWindowT=0; }
+}
+function makeFlask(color){ const g=new THREE.Group(); const mat=new THREE.MeshPhysicalMaterial({color:0xffffff,transparent:true,opacity:0.22,side:THREE.DoubleSide}); const body=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.85,2.2,24,1,true),mat); body.position.y=1.2; g.add(body); const bottom=new THREE.Mesh(new THREE.SphereGeometry(0.85,24,12,0,Math.PI*2,0,Math.PI/2),mat.clone()); bottom.position.y=0.15; g.add(bottom); const liq=new THREE.Mesh(new THREE.CylinderGeometry(0.58,0.72,1.3,24),new THREE.MeshStandardMaterial({color,transparent:true,opacity:0.82})); liq.position.y=0.85; liq.name='liq'; g.add(liq); return g; }
+function startChem(id){ camD=11; ph=0.95; th=0.55; chem=new THREE.Group(); scene.add(chem); const table=new THREE.Mesh(new THREE.BoxGeometry(7,0.12,3.5),new THREE.MeshStandardMaterial({color:0xd1d5db,roughness:0.85})); table.position.y=-0.06; chem.add(table); const color=id==='color'?0x22c55e:id==='bubbles'?0xf59e0b:id==='precip'?0x38bdf8:0x3b82f6; const f=makeFlask(color); chem.add(f);
+  if(id==='mix'){ const dots=[]; for(let i=0;i<40;i++){ const left=i<20; const m=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),new THREE.MeshStandardMaterial({color:left?0x3b82f6:0xf472b6})); m.position.set(left?-0.3-Math.random()*0.2:0.3+Math.random()*0.2,0.4+Math.random(),(Math.random()-0.5)*0.8); f.add(m); dots.push({m,v:new THREE.Vector3((Math.random()-0.5)*0.25,(Math.random()-0.5)*0.2,(Math.random()-0.5)*0.25)}); } cstate={mode:'mix',f,dots,t:0}; }
+  else if(id==='color') cstate={mode:'color',f,t:0};
+  else if(id==='precip'){ const grains=[]; for(let i=0;i<24;i++){ const m=new THREE.Mesh(new THREE.SphereGeometry(0.04+Math.random()*0.03,8,8),new THREE.MeshStandardMaterial({color:0x9ca3af})); m.position.set((Math.random()-0.5)*0.65,1.4+Math.random(),(Math.random()-0.5)*0.65); m.visible=false; f.add(m); grains.push(m);} cstate={mode:'precip',f,grains,t:0}; }
+  else { const bubbles=[]; for(let i=0;i<18;i++){ const m=new THREE.Mesh(new THREE.SphereGeometry(0.045+Math.random()*0.035,8,8),new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:0.5})); m.position.set((Math.random()-0.5)*0.45,0.35+Math.random()*0.35,(Math.random()-0.5)*0.45); m.userData.vy=0.45+Math.random()*0.5; f.add(m); bubbles.push(m);} cstate={mode:'bubbles',f,bubbles,t:0}; }
+}
+function stepChem(){ if(pause||!cstate)return; const s=cstate,sp=P.cs; s.t+=dt*sp;
+  if(s.mode==='mix'){ s.dots.forEach(d=>{ d.m.position.addScaledVector(d.v,dt*sp); ['x','z'].forEach(a=>{ if(Math.abs(d.m.position[a])>0.5){ d.m.position[a]*=0.96; d.v[a]*=-0.85; }}); if(d.m.position.y<0.28){d.m.position.y=0.28;d.v.y=Math.abs(d.v.y)*0.8;} if(d.m.position.y>1.55){d.m.position.y=1.55;d.v.y=-Math.abs(d.v.y)*0.8;} d.v.x+=(Math.random()-0.5)*0.08; d.v.y+=(Math.random()-0.5)*0.05; d.v.z+=(Math.random()-0.5)*0.08; d.v.multiplyScalar(0.985); }); }
+  else if(s.mode==='color'){ const cols=[0x22c55e,0xeab308,0xef4444,0x3b82f6,0x22c55e]; const phase=(s.t*0.18)%4,i=Math.floor(phase),f=phase-i; const c=new THREE.Color(cols[i]).lerp(new THREE.Color(cols[i+1]),f); const liq=s.f.getObjectByName('liq'); if(liq) liq.material.color.copy(c); }
+  else if(s.mode==='precip'){ const n=Math.min(24,Math.floor(s.t*3.5)); for(let i=0;i<n;i++){ const g=s.grains[i]; g.visible=true; if(g.position.y>0.28) g.position.y-=0.45*dt*sp; } if(s.t>12){ s.t=0; s.grains.forEach(g=>{g.visible=false;g.position.y=1.3+Math.random();}); } }
+  else { s.bubbles.forEach(b=>{ b.position.y+=b.userData.vy*dt*sp; if(b.position.y>2.05){ b.position.y=0.32; b.position.x=(Math.random()-0.5)*0.45; b.position.z=(Math.random()-0.5)*0.45; } }); }
+  simT+=dt*sp;
+}
+function updateCam(){ if(spin&&!drag&&!pan) th+=0.0006; const isChem=!PHYS.has(labId); const cx=(isChem?0:L/2)+panX, cy=(isChem?1.1:L/2)+panY, cz=isChem?0:L/2; camera.position.set(cx+camD*Math.sin(ph)*Math.sin(th), cy+camD*Math.cos(ph), cz+camD*Math.sin(ph)*Math.cos(th)); camera.lookAt(cx,cy,cz); }
+function setupInput(){
+  const el=$('cv'); let lastPinch=0, midX=null;
+  const setMode=mode=>{ touchMode=mode; $('vc-rot').classList.toggle('on',mode==='rotate'); $('vc-pan').classList.toggle('on',mode==='pan'); $('mode-hint').textContent=mode==='pan'?'Сдвиг':'Вращение'; };
+  onTap($('vc-rot'),()=>setMode('rotate')); onTap($('vc-pan'),()=>setMode('pan'));
+  onTap($('vc-zin'),()=>{camD=Math.max(6,camD-1.2);spin=false;}); onTap($('vc-zout'),()=>{camD=Math.min(42,camD+1.2);spin=false;});
+  onTap($('vc-reset'),()=>{panX=0;panY=0;camD=PHYS.has(labId)?15:11;th=0.95;ph=0.9;spin=true;setMode('rotate');});
+  const getPoint=e=>e.touches&&e.touches[0]||e.changedTouches&&e.changedTouches[0]||e;
+  el.style.touchAction='none';
+  el.addEventListener('pointerdown',e=>{ if(e.target.closest('.panel,.topbar,button,.view-controls')) return; const t=getPoint(e); lx=t.clientX; ly=t.clientY; spin=false; if(e.pointerType==='mouse'&&(e.button===2||e.button===1||e.shiftKey)){pan=true;drag=false;} else if(touchMode==='pan'){pan=true;drag=false;} else {drag=true;pan=false;} });
+  window.addEventListener('pointermove',e=>{ if(!drag&&!pan)return; const t=getPoint(e); const dx=t.clientX-lx, dy=t.clientY-ly; lx=t.clientX; ly=t.clientY; if(pan){panX-=dx*0.018;panY+=dy*0.018;} else {th-=dx*0.0065; ph=Math.max(0.12,Math.min(Math.PI-0.12,ph+dy*0.0065));} });
+  window.addEventListener('pointerup',()=>{drag=false;pan=false;lastPinch=0;midX=null;});
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  el.addEventListener('touchmove',e=>{ if(e.touches&&e.touches.length===2){ e.preventDefault(); const dx=e.touches[0].clientX-e.touches[1].clientX,dy=e.touches[0].clientY-e.touches[1].clientY; const dist=Math.hypot(dx,dy),mx=(e.touches[0].clientX+e.touches[1].clientX)/2,my=(e.touches[0].clientY+e.touches[1].clientY)/2; if(lastPinch) camD=Math.max(6,Math.min(42,camD+(lastPinch-dist)*0.05)); if(midX!=null){panX-=(mx-midX)*0.018;panY+=(my-midY)*0.018;} lastPinch=dist; midX=mx; } },{passive:false});
+  el.addEventListener('wheel',e=>{e.preventDefault(); camD=Math.max(6,Math.min(42,camD+e.deltaY*0.025)); spin=false;},{passive:false});
+  setMode('rotate');
+}
+let frames=0,lastF=performance.now();
+function loop(){ requestAnimationFrame(loop); if(!renderer)return; if(PHYS.has(labId)) stepPhys(); else if(labId) stepChem(); updateCam(); renderer.render(scene,camera); frames++; const now=performance.now(); if(now-lastF>1000){ frames=0; lastF=now; stats(); } }
+function buildControls(){
+  const id=labId; let html='<h4>Управление</h4>';
+  if(id==='gas'||id==='diffusion') html+=row('N','Частицы',P.N,20,100,5)+row('T','T, К',P.T,120,600,20);
+  else if(id==='brownian') html+=row('T','T, К',P.T,120,600,20)+row('noise','Толчки',P.noise,0.8,4,0.1);
+  else if(id==='oscillation') html+=row('freq','f, Гц',P.freq,0.12,0.8,0.01)+row('amp','Амплитуда',P.amp,1,3.2,0.1);
+  else if(id==='states') html+=row('T','T газа, К',P.T,150,500,20);
+  else html+=row('cs','Скорость',P.cs,0.4,2.2,0.1);
+  html+=`<div class="btns"><button class="btn main" type="button" id="br">Сброс</button><button class="btn" type="button" id="bp2">${pause?'Старт':'Пауза'}</button></div>`;
+  if(!freeMode&&work) html+=`<div class="btns"><button class="btn main" type="button" id="btn-to-quiz2">К вопросам</button></div>`;
+  $('pn').innerHTML=html;
+  $('pn').querySelectorAll('input[type=range]').forEach(inp=>{ inp.oninput=()=>{ const k=inp.dataset.k,v=parseFloat(inp.value); P[k]=v; inp.parentElement.querySelector('b').textContent=fmt(k,v); }; });
+  onTap($('br'),()=>startLab(labId)); onTap($('bp2'),()=>{pause=!pause; buildControls();}); const q2=$('btn-to-quiz2'); if(q2) onTap(q2, openQuiz);
+}
+function row(k,label,val,min,max,step){ return `<div class="row"><label><span>${label}</span><b>${fmt(k,val)}</b></label><input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`; }
+function fmt(k,v){ if(k==='freq')return(+v).toFixed(2); if(['cs','amp','noise'].includes(k))return(+v).toFixed(1); return String(Math.round(+v)); }
+function stats(){ const el=$('st'); if(!el)return; if(PHYS.has(labId)){ const n=pos.length; let ke=0; for(let i=0;i<n;i++){ const v=vel[i],m=particles[i].userData.mass||1; ke+=0.5*m*(v.x*v.x+v.y*v.y+v.z*v.z);} const Tm=n>0?(2*ke)/(3*n):0; const rate=hitRate>0?hitRate:(simT>0.3?wallHits/simT:0); el.innerHTML=`<div class="stat"><span>Удары/с</span><b>${rate.toFixed(1)}</b></div><div class="stat"><span>Удары</span><b>${wallHits}</b></div><div class="stat"><span>T кинет.</span><b>${Tm.toFixed(0)}</b></div><div class="stat"><span>Время</span><b>${simT.toFixed(1)}с</b></div>`; } else el.innerHTML=`<div class="stat"><span>Опыт</span><b>химия</b></div><div class="stat"><span>Время</span><b>${simT.toFixed(1)}с</b></div>`; }
+})();
+</script>
+</body>
+</html>
